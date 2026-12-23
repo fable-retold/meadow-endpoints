@@ -6,7 +6,9 @@ const libBaseErrorController = require('./components/Meadow-Endpoints-Controller
 const libBaseBehaviorInjectionController = require('./components/Meadow-Endpoints-Controller-BehaviorInjection.js');
 
 const libMeadowEndpointsFilterParser = require('./utility/Meadow-Endpoints-Filter-Parser.js');
+const libMeadowEndpointsRequestValidator = require('./utility/Meadow-Endpoints-Request-Validator.js');
 const libMeadowEndpointsSessionMarshaler = require('./utility/Meadow-Endpoints-Session-Marshaler.js');
+const libMeadowEndpointsStageGuard = require('./utility/Meadow-Endpoints-Stage-Guard.js');
 const libMeadowEndpointsStreamRecordArray = require('./utility/Meadow-Endpoints-Stream-RecordArray.js');
 
 class MeadowEndpointControllerBase
@@ -28,7 +30,9 @@ class MeadowEndpointControllerBase
 		this._ErrorController = null;
 
 		// Internal async utility functions
-		this.waterfall = this.DAL.fable.Utility.waterfall;
+		// Endpoints and operations run in this waterfall, where an exception is an error to answer with rather than a crash.
+		this._StageGuard = new libMeadowEndpointsStageGuard(this);
+		this.waterfall = (pStages, fComplete) => this._StageGuard.waterfall(pStages, fComplete);
 		this.eachLimit = this.DAL.fable.Utility.eachLimit;
 		this.extend = this.DAL.fable.Utility.extend;
 
@@ -40,6 +44,7 @@ class MeadowEndpointControllerBase
 
 		// Behavior functions
 		this._FilterParser = new libMeadowEndpointsFilterParser(this);
+		this._RequestValidator = new libMeadowEndpointsRequestValidator(this);
 		this._SessionMarshaler = new libMeadowEndpointsSessionMarshaler(this);
 		this._StreamRecordArray = new libMeadowEndpointsStreamRecordArray(this);
 	}
@@ -258,5 +263,7 @@ module.exports.BaseErrorController = libBaseErrorController;
 module.exports.BaseBehaviorInjectionController = libBaseBehaviorInjectionController;
 
 module.exports.BaseFilterParser = libMeadowEndpointsFilterParser;
+module.exports.BaseRequestValidator = libMeadowEndpointsRequestValidator;
 module.exports.BaseSessionMarshaler = libMeadowEndpointsSessionMarshaler;
+module.exports.BaseStageGuard = libMeadowEndpointsStageGuard;
 module.exports.BaseStreamRecordArray = libMeadowEndpointsStreamRecordArray;

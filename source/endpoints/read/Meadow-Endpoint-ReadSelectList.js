@@ -16,7 +16,7 @@ const doAPIEndpointReadSelectList = function(pRequest, pResponse, fNext)
 				this.stampPaginationOnQuery(pRequest, tmpRequestState);
 				if (typeof(pRequest.params.Filter) === 'string')
 				{
-					this.parseFilter(pRequest.params.Filter, tmpRequestState.Query);
+					this._FilterParser.parseRequestFilter(pRequest.params.Filter, tmpRequestState.Query);
 				}
 
 				return fStageComplete();

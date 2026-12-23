@@ -12,13 +12,14 @@ class MeadowEndpointsControllerLogBase
 	prepareLogData(pRequest, pRequestState, pLogData)
 	{
 		// TODO: Discuss if these should be configurations
-		if (pRequestState.hasOwnProperty('Record'))
+		// The record may be exactly what a client sent, so its own hasOwnProperty is not to be relied on.
+		if (pRequestState.hasOwnProperty('Record') && pRequestState.Record)
 		{
-			if (pRequestState.Record.hasOwnProperty(this._Controller.DAL.defaultIdentifier))
+			if (Object.prototype.hasOwnProperty.call(pRequestState.Record, this._Controller.DAL.defaultIdentifier))
 			{
 				pLogData[this._Controller.DAL.defaultIdentifier] = pRequestState.Record[this._Controller.DAL.defaultIdentifier];
 			}
-			if (pRequestState.Record.hasOwnProperty(this._Controller.DAL.defaultGUIdentifier))
+			if (Object.prototype.hasOwnProperty.call(pRequestState.Record, this._Controller.DAL.defaultGUIdentifier))
 			{
 				pLogData[this._Controller.DAL.defaultGUIdentifier] = pRequestState.Record[this._Controller.DAL.defaultGUIdentifier];
 			}
@@ -90,9 +91,19 @@ class MeadowEndpointsControllerLogBase
 				Verb: pRequestState.Verb,
 			});
 
-		tmpErrorLogData = this._Controller.ErrorHandler.prepareRequestContextOutputObject(tmpErrorLogData, pRequest, pRequestState, pError);
+		try
+		{
+			tmpErrorLogData = this._Controller.ErrorHandler.prepareRequestContextOutputObject(tmpErrorLogData, pRequest, pRequestState, pError);
 
-		this._Controller.log.error(pError.message, this.prepareLogData(pRequest, pRequestState, tmpErrorLogData));
+			this._Controller.log.error(pError.message, this.prepareLogData(pRequest, pRequestState, tmpErrorLogData));
+		}
+		catch (pLogError)
+		{
+			// The request context holds what the client sent, which a logger may not be able to write. The error still
+			// has to reach both the log and the client.
+			this._Controller.log.error(`${pError.message} (the request context could not be logged: ${pLogError.message})`,
+				{ RequestURL: pRequest.url, Action: `${this._Controller.DAL.scope}-${pRequestState.Verb}` });
+		}
 	}
 
 	trace(pLogText, pLogObject)

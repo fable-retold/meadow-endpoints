@@ -12,7 +12,7 @@ const doAPIEndpointUpdate = function(pRequest, pResponse, fNext)
 	[
 		(fStageComplete) =>
 		{
-			if (typeof(pRequest.body) !== 'object' || pRequest.body === null)
+			if (typeof(pRequest.body) !== 'object' || !this._RequestValidator.isRecord(pRequest.body))
 			{
 				return fStageComplete(this.ErrorHandler.getError('Record update failure - a valid record is required.', 400));
 			}
@@ -32,7 +32,7 @@ const doAPIEndpointUpdate = function(pRequest, pResponse, fNext)
 				pRequest.body[this.DAL.defaultIdentifier] = tmpURLID;
 			}
 
-			if (pRequest.body[this.DAL.defaultIdentifier] < 1)
+			if (!this._RequestValidator.isComparableRecordID(pRequest.body[this.DAL.defaultIdentifier]) || (pRequest.body[this.DAL.defaultIdentifier] < 1))
 			{
 				return fStageComplete(this.ErrorHandler.getError('Record update failure - a valid record ID is required in the passed-in record.', 400));
 			}

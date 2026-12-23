@@ -21,11 +21,11 @@ const doAPIEndpointReadLite = function(pRequest, pResponse, fNext)
 				if (typeof(pRequest.params.Filter) === 'string')
 				{
 					// If a filter has been passed in, parse it and add the values to the query.
-					this.parseFilter(pRequest.params.Filter, tmpRequestState.Query);
+					this._FilterParser.parseRequestFilter(pRequest.params.Filter, tmpRequestState.Query);
 				}
 				else if (pRequest.params.Filter)
 				{
-					tmpRequestState.Query.setFilter(pRequest.params.Filter);
+					this._FilterParser.setFilterStanzas(pRequest.params.Filter, tmpRequestState.Query);
 				}
 
 				return fStageComplete();

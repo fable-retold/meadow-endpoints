@@ -1,3 +1,6 @@
+// How much longer than the query and its parameter values together the readable copy of a failed query may get.
+const MAXIMUM_REBUILT_QUERY_GROWTH = 1048576;
+
 /**
  * Error object extended with the extra response-shape metadata
  * meadow-endpoints attaches: an HTTP StatusCode and a flag telling
@@ -148,9 +151,21 @@ class MeadowEndpointsControllerErrorBase
 
 		this._Controller.log.logRequestError(pRequest, pRequestState, tmpError);
 
-		// TODO: Detect if we've already sent headers?
-		// Unset means send them; only an explicit false opts out.
-		if (this._Controller.ControllerOptions.SendErrorStatusCodes !== false)
+		// A stage can fail after it has answered the request (while logging it, for example), or while a
+		// list is on its way. There is no second answer to give, and sending one throws. The HTTP server
+		// would send one for the error, so it gets false, which ends the request.
+		if (pResponse.headersSent)
+		{
+			if (!pResponse.writableEnded)
+			{
+				// The client has part of an answer and will not get the rest.
+				pResponse.destroy();
+			}
+			return fCallback(false);
+		}
+
+		// Unset means send them; only an explicit false opts out.  Orator's in-process server has no status to set.
+		if ((this._Controller.ControllerOptions.SendErrorStatusCodes !== false) && (typeof(pResponse.status) === 'function'))
 		{
 			let tmpStatusCode = (typeof(tmpError.StatusCode) === 'number') ? tmpError.StatusCode : 500;
 			pResponse.status(tmpStatusCode);
@@ -164,9 +179,67 @@ class MeadowEndpointsControllerErrorBase
 
 		tmpResponseObject = this._Controller.ErrorHandler.prepareRequestContextOutputObject(tmpResponseObject, pRequest, pRequestState, tmpError);
 
-		pResponse.send(tmpResponseObject);
+		try
+		{
+			pResponse.send(tmpResponseObject);
+		}
+		catch (pSendError)
+		{
+			// The context of an error holds what the client sent, which may be more than can be written as JSON.
+			// The error itself can be.
+			pResponse.send({ Error: tmpError.message, Code: tmpError.code, StatusCode: tmpError.StatusCode });
+		}
 
 		fCallback(tmpError);
+	}
+
+	/**
+	 * Reconstruct a non prepared string version of a query, to help whoever reads the error.
+	 *
+	 * Column names and values come from the client. A name may be no regular expression and a value may
+	 * have no text, and then the placeholder stays. A value may also name other placeholders, which are
+	 * then filled in too: that can multiply the text with every parameter until the process runs out of
+	 * memory, so a parameter that would take it past the limit is left out.
+	 *
+	 * @param {any} pQueryBody - the query, with a `:Name` placeholder for each parameter
+	 * @param {Record<string, any>} pQueryParameters - the parameter values, by name
+	 * @return {string} the query with its parameters filled in, or an empty string if there is no query
+	 */
+	rebuildQueryString(pQueryBody, pQueryParameters)
+	{
+		let tmpQueryString = (typeof(pQueryBody) === 'string') ? pQueryBody : '';
+
+		const tmpParameters = [];
+		let tmpLengthLimit = tmpQueryString.length;
+		for (const tmpName of Object.keys(pQueryParameters || {}))
+		{
+			try
+			{
+				const tmpParameter = { Placeholder: new RegExp(`:${tmpName}\\b`, 'g'), Text: String(pQueryParameters[tmpName]) };
+				tmpLengthLimit += tmpParameter.Text.length;
+				tmpParameters.push(tmpParameter);
+			}
+			catch (pParameterError)
+			{
+				// There is no way to fill this one in.
+			}
+		}
+		tmpLengthLimit = (tmpLengthLimit * 2) + MAXIMUM_REBUILT_QUERY_GROWTH;
+
+		for (const tmpParameter of tmpParameters)
+		{
+			const tmpPlaceholderCount = (tmpQueryString.match(tmpParameter.Placeholder) || []).length;
+			// $& and its kin in a replacement stand for a piece of the query itself.
+			const tmpPatternCount = (tmpParameter.Text.match(/\$[&`']/g) || []).length;
+			const tmpGrowth = tmpPlaceholderCount * (tmpParameter.Text.length + (tmpPatternCount * tmpQueryString.length));
+
+			if ((tmpQueryString.length + tmpGrowth) <= tmpLengthLimit)
+			{
+				tmpQueryString = tmpQueryString.replace(tmpParameter.Placeholder, tmpParameter.Text);
+			}
+		}
+
+		return tmpQueryString;
 	}
 
 	// This looks for some generic markers in the request state and puts them into a log or send object
@@ -189,7 +262,7 @@ class MeadowEndpointsControllerErrorBase
 				pObjectToPopulate.Record = pRequestState.Record;
 			}
 
-			if (pRequestState.hasOwnProperty('Query') && (typeof(pRequestState.Query) == 'object'))
+			if (pRequestState.hasOwnProperty('Query') && pRequestState.Query && (typeof(pRequestState.Query) == 'object'))
 			{
 				if (pRequestState.Query.query)
 				{
@@ -202,24 +275,7 @@ class MeadowEndpointsControllerErrorBase
 					{
 						pObjectToPopulate.QueryParameters = pRequestState.Query.query.parameters;
 
-						pObjectToPopulate.RebuiltQueryString = (typeof(pObjectToPopulate.Query) == 'string') ? pObjectToPopulate.Query : '';
-
-						// This gnarly bit of code attempts to reconstruct a non prepared string version of the query, to help.
-						let tmpQueryParameterSet = Object.keys(pObjectToPopulate.QueryParameters);
-						for (let i = 0; i < tmpQueryParameterSet.length; i++)
-						{
-							switch(typeof(tmpQueryParameterSet[i]))
-							{
-								case 'number':
-									pObjectToPopulate.RebuiltQueryString  = pObjectToPopulate.RebuiltQueryString.replace(new RegExp(`:${tmpQueryParameterSet[i]}\\b`, 'g'), `'${pObjectToPopulate.QueryParameters[tmpQueryParameterSet[i]]}'`);
-									break;
-								case 'string':
-									// TODO: This may need more ... nuance...
-									default:
-									pObjectToPopulate.RebuiltQueryString  = pObjectToPopulate.RebuiltQueryString.replace(new RegExp(`:${tmpQueryParameterSet[i]}\\b`,'g'), pObjectToPopulate.QueryParameters[tmpQueryParameterSet[i]]);
-									break;
-							}
-						}
+						pObjectToPopulate.RebuiltQueryString = this.rebuildQueryString(pObjectToPopulate.Query, pObjectToPopulate.QueryParameters);
 					}
 				}
 			}

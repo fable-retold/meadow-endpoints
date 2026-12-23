@@ -164,7 +164,8 @@ Operators: `=`, `!=`, `>`, `<`, `>=`, `<=`, `~` (contains)
 | `MeadowEndpointVersion` | string | `"1.0"` | API version prefix |
 | `MeadowDefaultMaxCap` | number | `250` | Default pagination limit |
 | `MeadowEndpointsSessionDataSource` | string | `"Request"` | Session data source (`Request`, `Header`, `None`) |
-| `SendErrorStatusCodes` | boolean | `false` | Set HTTP status codes on errors |
+| `MeadowEndpointsRefuseMalformedRequests` | boolean | `false` | Refuse records and filters no client should send. See Refusing Malformed Requests in [Architecture](docs/architecture.md) |
+| `SendErrorStatusCodes` | boolean | `true` | Set HTTP status codes on errors. An option of the endpoints rather than a setting: `libMeadowEndpoints.new(tmpMeadow, { SendErrorStatusCodes: false })` |
 
 ## Testing
 

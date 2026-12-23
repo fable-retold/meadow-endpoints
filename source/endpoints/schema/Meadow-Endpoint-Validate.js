@@ -11,7 +11,8 @@ const doAPIEndpointValidate = function(pRequest, pResponse, fNext)
 			fBehaviorInjector(`Validate-PreOperation`),
 			(fStageComplete) =>
 			{
-				if (typeof(pRequest.body) !== 'object')
+				// A body of null has always been validated, and the answer says what is wrong with it.
+				if ((typeof(pRequest.body) !== 'object') || (this._RequestValidator.refusesMalformedRequests() && !this._RequestValidator.isRecord(pRequest.body)))
 				{
 					return fStageComplete(this.ErrorHandler.getError('Record validate failure - a valid JSON object is required.', 500));
 				}

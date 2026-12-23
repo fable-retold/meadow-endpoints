@@ -169,7 +169,7 @@ Errors returned to `fCallback` in any behavior hook halt the waterfall. The erro
 return fCallback({ Code: 400, Message: 'Validation failed: Title is required' });
 ```
 
-For bulk creates, individual record errors are captured in the response without stopping the remaining records. Each errored record will include an `Error` property in its response entry.
+For bulk creates, individual record errors are captured in the response without stopping the remaining records. Each errored record will include an `Error` property in its response entry. A row that is `null` comes back as an entry that holds only the `Error`.
 
 ## Real-World Example: Authorization Check
 

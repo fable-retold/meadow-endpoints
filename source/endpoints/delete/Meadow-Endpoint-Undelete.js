@@ -6,19 +6,7 @@ const doAPIEndpointUndelete = function(pRequest, pResponse, fNext)
 	let tmpRequestState = this.initializeRequestState(pRequest, 'Undelete');
 	let fBehaviorInjector = (pBehaviorHash) => { return (fStageComplete) => { this.BehaviorInjection.runBehavior(pBehaviorHash, this, pRequest, tmpRequestState, fStageComplete); }; };
 
-		var tmpIDRecord = 0;
-	if (typeof(pRequest.params.IDRecord) === 'string')
-	{
-		tmpIDRecord = pRequest.params.IDRecord;
-	}
-	else if (typeof(pRequest.body[this.DAL.defaultIdentifier]) === 'number')
-	{
-		tmpIDRecord = pRequest.body[this.DAL.defaultIdentifier];
-	}
-	else if (typeof(pRequest.body[this.DAL.defaultIdentifier]) === 'string')
-	{
-		tmpIDRecord = pRequest.body[this.DAL.defaultIdentifier];
-	}
+	let tmpIDRecord = this._RequestValidator.getRequestedRecordID(pRequest);
 	// Although the undelete request does allow multiple undeletes, we require an identifier.
 	// TODO: Decide if we want to keep this pattern similar to Delete, or, if we want to change it to allow bulk undeletes.
 	if (tmpIDRecord < 1)

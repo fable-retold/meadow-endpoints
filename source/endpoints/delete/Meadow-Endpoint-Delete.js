@@ -13,18 +13,7 @@ const doAPIEndpointDelete = function(pRequest, pResponse, fNext)
 		[
 			(fStageComplete) =>
 			{
-				if (typeof(pRequest.params.IDRecord) === 'string')
-				{
-					tmpRequestState.IDRecord = pRequest.params.IDRecord;
-				}
-				else if (typeof(pRequest.body[this.DAL.defaultIdentifier]) === 'number')
-				{
-					tmpRequestState.IDRecord = pRequest.body[this.DAL.defaultIdentifier];
-				}
-				else if (typeof(pRequest.body[this.DAL.defaultIdentifier]) === 'string')
-				{
-					tmpRequestState.IDRecord = pRequest.body[this.DAL.defaultIdentifier];
-				}
+				tmpRequestState.IDRecord = this._RequestValidator.getRequestedRecordID(pRequest);
 				// Although the Meadow delete behavior does allow multiple deletes, we require an identifier.
 				// If a developer wants bulk delete, it will require a custom endpoint.
 				if (tmpRequestState.IDRecord < 1)

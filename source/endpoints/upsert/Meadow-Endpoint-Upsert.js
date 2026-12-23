@@ -19,7 +19,7 @@ var doAPIEndpointUpsert = function(pRequest, pResponse, fNext)
 			(fStageComplete) =>
 			{
 				//1. Validate request body to ensure it is a valid record
-				if (typeof(pRequest.body) !== 'object')
+				if ((typeof(pRequest.body) !== 'object') || !this._RequestValidator.isRecord(pRequest.body))
 				{
 					return fStageComplete(this.ErrorHandler.getError('Record upsert failure - a valid record is required.', 500));
 				}

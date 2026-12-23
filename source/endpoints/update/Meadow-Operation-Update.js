@@ -7,8 +7,14 @@ const doUpdate = function(pRecordToModify, pRequest, pRequestState, pResponse, f
 	let tmpRequestState = this.cloneAsyncSafeRequestState(pRequestState, 'doUpdate');
 	let fBehaviorInjector = (pBehaviorHash) => { return (fStageComplete) => { this.BehaviorInjection.runBehavior(pBehaviorHash, this, pRequest, tmpRequestState, fStageComplete); }; };
 
+	if (!this._RequestValidator.isRecord(pRecordToModify))
+	{
+		return fCallback(this.ErrorHandler.getError('Record update failure - a valid record is required.', 400));
+	}
+
 	// If there is not a default identifier or cached record, fail
-	if ((pRecordToModify[this.DAL.defaultIdentifier] < 1) && (typeof(pOptionalCachedUpdatingRecord) === 'undefined'))
+	if ((typeof(pOptionalCachedUpdatingRecord) === 'undefined') &&
+		(!this._RequestValidator.isComparableRecordID(pRecordToModify[this.DAL.defaultIdentifier]) || (pRecordToModify[this.DAL.defaultIdentifier] < 1)))
 	{
 		return fCallback(this.ErrorHandler.getError('Record update failure - a valid record ID is required in the passed-in record.', 400));
 	}

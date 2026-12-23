@@ -1,6 +1,6 @@
 {
   "name": "meadow-endpoints",
-  "version": "4.1.9",
+  "version": "4.2.0",
   "description": "Automatic API endpoints for Meadow data.",
   "main": "source/Meadow-Endpoints.js",
   "scripts": {

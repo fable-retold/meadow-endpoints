@@ -25,6 +25,8 @@ Content-Type: application/json
 { "IDBook": 42 }
 ```
 
+The `DELETE` routes have no body parser of their own, so the ID in the body is seen only if the server parses it. A request that gives no ID either way answers `Record delete failure - a valid record ID is required in the passed-in record.`
+
 **Response:** A count of deleted records:
 
 ```json

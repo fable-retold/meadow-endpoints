@@ -12,7 +12,8 @@ const doAPIEndpointCreate = function(pRequest, pResponse, fNext)
 	[
 		(fStageComplete) =>
 		{
-			if (typeof(pRequest.body) !== 'object')
+			// The behaviors have always seen a body of null, so it is the operation that refuses that.
+			if ((typeof(pRequest.body) !== 'object') || (this._RequestValidator.refusesMalformedRequests() && !this._RequestValidator.isRecord(pRequest.body)))
 			{
 				return fStageComplete(this.ErrorHandler.getError('Record create failure - a valid record is required.', 500));
 			}

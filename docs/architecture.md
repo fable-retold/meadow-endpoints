@@ -47,6 +47,55 @@ Before any hook runs, the session marshaler populates `pRequestState.SessionData
 
 The marshaler always starts from the `MeadowEndpointsDefaultSessionObject` template and extends it with the resolved source, guaranteeing every operation sees a complete session shape (`UserID`, `CustomerID`, `SessionID`, `UserRole`, `UserRoleIndex`, `LoggedIn`). See [Session Management](session-management.md) for details.
 
+### Malformed Requests
+
+An exception in a stage does not end the process. The stage completes with an error instead, and the shared error handler answers the request.
+
+| What is wrong | Answer |
+|---------------|--------|
+| A create, update, upsert or validate with no body, or with one that is `null`, a number or a string | The operation's own error, such as `Record create failure - a valid record is required.` `Validate` answers `null` with what is wrong with it |
+| A delete or undelete without a record ID, or an update or upsert whose ID cannot be compared with a number | The operation's own error, such as `Record delete failure - a valid record ID is required in the passed-in record.` |
+| A JSON filter (`FBJV~...`) whose column has no path in it | `400` with `Filter failure - the filter could not be parsed: ...` |
+| Anything else a stage throws on | `500` with the message of the exception; the stack trace goes to the log only |
+
+Whatever else a client sends goes to the hooks and the database as it is. A filter string that the parser does not know is ignored, so the list comes back unfiltered.
+
+What a hook throws was answered before and still is: `500`, with its message and its stack trace. A hook that should not show those completes with `this.ErrorHandler.getError(pMessage, pStatusCode)`.
+
+The guard around each stage catches what the stage throws before it returns, so such an exception no longer reaches a `try` of your own around an endpoint or in an `async` hook, restify's `handleUncaughtExceptions` or a handler for the whole process. The log has it instead, as `An endpoint stage for <scope> threw an exception`. A bulk request goes on with the rows after a bad one.
+
+These are still uncaught:
+
+- An exception thrown later, inside a callback that a hook started. A hook that does asynchronous work must catch its own exceptions.
+- A record that cannot be written as JSON in a long list, after the list has begun.
+- A body labelled `Content-Encoding: gzip` that is no gzip, or is cut short. restify's body parser fails on it before any endpoint runs. With `RestifyConfiguration: { handleUncaughtExceptions: true }` in the fable settings, restify answers it with a `500`.
+
+The controller's own `waterfall()`, which an endpoint of yours may use, has the same guard: what a stage throws goes to its final callback as the error.
+
+The error of a failed query holds a readable copy of it, `RebuiltQueryString`. A parameter that would make the copy more than about a megabyte longer than the query and its values is left out of it.
+
+### Refusing Malformed Requests
+
+`MeadowEndpointsRefuseMalformedRequests` is off by default. Set it to `true` in the fable settings to refuse more, and to refuse a single record before any hook of its create, update or upsert runs:
+
+```javascript
+const _Fable = new libFable({ MeadowEndpointsRefuseMalformedRequests: true });
+```
+
+`'true'` and `'1'` count as `true`, for a setting that comes from the environment. The hooks of a bulk request, and `Validate-PreOperation`, still run first, so those must expect a `null` or a number.
+
+| What is wrong | With the setting on | With the setting off |
+|---------------|---------------------|----------------------|
+| A record nested more than 128 levels deep | The operation's own error | Goes to the database |
+| A record with its own `hasOwnProperty` key | The operation's own error | A create, update or upsert gets a `500` from whatever calls that method on it; in a bulk request the row carries the error |
+| An object where the record ID of an update or upsert belongs | The operation's own error | Goes to the database: an update with `[1]` finds record 1, an upsert with `{}` creates a record |
+| A row of a bulk request that is a number or a string | Create and upsert count it as failed, update stops with `400` | Goes to the database, which has nothing to write for it |
+| A stanza of a `Query` filter that is not an object, or is nested more than 128 levels deep | `400` with `Filter failure - every stanza of a filter must be a valid object.` | `500` from whatever reads the stanza. A filter that is just a number or `true` is ignored |
+
+Switch it on for a server that strangers can reach. Without it, one more request can still end the process: a record or a filter nested some 6,000 levels deep (12 kilobytes of brackets) that a logger has to write, because that happens outside the stages.
+
+Before you do, check two things. A record with a JSON column may not nest deeper than 128 levels. And a caller who is not signed in gets a `400` or a `500` for a malformed request, where a hook would have answered `401`.
+
 ## Behavior-Injection Hook Points
 
 Behavior injection is the primary extension mechanism: it lets you hook the lifecycle of any endpoint without subclassing or replacing the built-in handler. Hooks are registered by name on the controller's `BehaviorInjection` component, and each name follows the pattern `{Verb}-{Phase}`.

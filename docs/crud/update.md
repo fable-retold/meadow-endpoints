@@ -169,6 +169,8 @@ For bulk updates, individual record errors are captured per-record without halti
 ]
 ```
 
+A row that is `null`, or whose ID is less than 1, is different: it stops the batch, and the request answers `400`. The rows before it are already updated.
+
 ## Real-World Example: Computed Field Update
 
 ```javascript

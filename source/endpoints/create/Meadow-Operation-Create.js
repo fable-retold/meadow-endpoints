@@ -16,6 +16,11 @@ const doCreate = function(pRecord, pRequest, pRequestState, pResponse, fCallback
 	[
 		(fStageComplete) =>
 		{
+			if (!this._RequestValidator.isRecord(pRecord))
+			{
+				return fStageComplete(this.ErrorHandler.getError('Record create failure - a valid record is required.', 500));
+			}
+
 			tmpRequestState.RecordToCreate = pRecord;
 
 			//Make sure record gets created with a customerID
@@ -69,6 +74,11 @@ const doCreate = function(pRecord, pRequest, pRequestState, pResponse, fCallback
 	{
 		if (pError)
 		{
+			// Ensure we have a record object to attach the error to
+			if (!this._RequestValidator.isRecord(tmpRequestState.RecordToCreate))
+			{
+				tmpRequestState.RecordToCreate = {};
+			}
 			tmpRequestState.RecordToCreate.Error = this.ErrorHandler.getErrorMessage(pError);
 
 			tmpRequestState.ParentRequestState.RecordCreateError = true;

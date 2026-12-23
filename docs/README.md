@@ -239,7 +239,8 @@ The session object provides `UserID`, `CustomerID`, `SessionID`, `UserRole`, `Us
 | `MeadowDefaultMaxCap` | number | `250` | Default pagination limit for reads |
 | `MeadowEndpointsSessionDataSource` | string | `"Request"` | Session data source |
 | `MeadowEndpointsDefaultSessionObject` | object | `{CustomerID:0, UserID:0, ...}` | Default session template |
-| `SendErrorStatusCodes` | boolean | `true` | Set HTTP status codes on error responses; set to `false` to answer errors at the transport's default status |
+| `MeadowEndpointsRefuseMalformedRequests` | boolean | `false` | Refuse records and filters no client should send. See Refusing Malformed Requests in [Architecture](architecture.md) |
+| `SendErrorStatusCodes` | boolean | `true` | Set HTTP status codes on error responses; `false` answers errors at the transport's default status. An option of the endpoints rather than a setting: `libMeadowEndpoints.new(tmpMeadow, { SendErrorStatusCodes: false })` |
 
 ## Custom Controllers
 

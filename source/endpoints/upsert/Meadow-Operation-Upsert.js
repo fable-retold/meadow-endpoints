@@ -19,6 +19,15 @@ const doUpsert = function(pRecordToUpsert, pRequest, pRequestState, pResponse, f
 				// Prepare to gather requirements for upserting
 				tmpRequestState.Record = pRecordToUpsert;
 
+				if (!this._RequestValidator.isRecord(tmpRequestState.Record))
+				{
+					return fStageComplete(this.ErrorHandler.getError('Record upsert failure - a valid record is required.', 500));
+				}
+				if (!this._RequestValidator.isComparableRecordID(tmpRequestState.Record[this.DAL.defaultIdentifier]))
+				{
+					return fStageComplete(this.ErrorHandler.getError('Record upsert failure - a valid record ID is required in the passed-in record.', 500));
+				}
+
 				// This operation will be create only if there is no GUID or ID in the record bundle
 				tmpRequestState.UpsertCreateOnly = true;
 
@@ -75,7 +84,8 @@ const doUpsert = function(pRecordToUpsert, pRequest, pRequestState, pResponse, f
 							{
 								// Set the default ID in the passed-in record if it doesn't exist
 								// or is zero (which is never a valid ID).
-								if (!tmpRequestState.Record.hasOwnProperty(this.DAL.defaultIdentifier)
+								// The record is what the client sent, so its own hasOwnProperty is not to be relied on.
+								if (!Object.prototype.hasOwnProperty.call(tmpRequestState.Record, this.DAL.defaultIdentifier)
 									|| !tmpRequestState.Record[this.DAL.defaultIdentifier])
 								{
 									tmpRequestState.Record[this.DAL.defaultIdentifier] = pRecord[this.DAL.defaultIdentifier];
@@ -132,6 +142,11 @@ const doUpsert = function(pRecordToUpsert, pRequest, pRequestState, pResponse, f
 		{
 			if (pError)
 			{
+				// Ensure we have a record object to attach the error to
+				if (!this._RequestValidator.isRecord(tmpRequestState.Record))
+				{
+					tmpRequestState.Record = {};
+				}
 				tmpRequestState.Record.Error = this.ErrorHandler.getErrorMessage(pError);
 				// Surface per-row failures back to the bulk caller. The
 				// parent BulkUpsert endpoint reads this array to count
